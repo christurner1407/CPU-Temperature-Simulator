@@ -79,6 +79,11 @@ def rk4_step(temp, load, dt, params):
     return temp + dt * (k1 + 2 * k2 + 2 * k3 + k4) / 6
 
 
+def exact_step(temp, load, dt, params):
+    target = params.target(load)
+    return target + (temp - target) * math.exp(-dt / params.time_constant)
+
+
 def integrate(step, start_temp, times, step_loads, params):
     temps = np.empty(len(times))
     temps[0] = start_temp

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .model import ThermalParams, euler_step, integrate, rk4_step
+from .model import ThermalParams, euler_step, exact_step, integrate, rk4_step
 
 COLUMNS = ("time_s", "load_pct", "temp_c")
 
@@ -26,6 +26,19 @@ class Comparison:
     rk4_rmse: float
     euler_max_error: float
     rk4_max_error: float
+
+
+@dataclass
+class StepSizeResult:
+    dt: float
+    times: np.ndarray
+    exact: np.ndarray
+    euler: np.ndarray
+    rk4: np.ndarray
+    euler_error: float
+    rk4_error: float
+    euler_rmse: float
+    rk4_rmse: float
 
 
 def load_run(path):
@@ -100,6 +113,45 @@ def fit_params(run, step=rk4_step, tau_range=(1.0, 3000.0)):
     hi = grid[min(i + 1, len(grid) - 1)]
     best = golden_section(mse, lo, hi, tol=1e-5)
     return best_params_for_tau(run, math.exp(best), step)[0]
+
+
+def resample_loads(run, dt):
+    if not dt > 0:
+        raise ValueError(f"step size must be greater than 0 seconds, got {dt:g}")
+    times = np.arange(0, run.times[-1] + 1e-9, dt)
+    if len(times) < 2:
+        raise ValueError(f"step size {dt:g} s is longer than the {run.times[-1]:g} s of data")
+    step_loads = []
+    for a, b in zip(times[:-1], times[1:]):
+        inside = (run.times > a) & (run.times <= b)
+        if inside.any():
+            step_loads.append(run.loads[inside].mean())
+        else:
+            step_loads.append(np.interp(b, run.times, run.loads))
+    return times, np.array(step_loads)
+
+
+def step_size_study(run, params, step_sizes):
+    results = []
+    for dt in step_sizes:
+        times, loads = resample_loads(run, dt)
+        start = run.temps[0]
+        exact = integrate(exact_step, start, times, loads, params)
+        euler = integrate(euler_step, start, times, loads, params)
+        rk4 = integrate(rk4_step, start, times, loads, params)
+        measured = np.interp(times, run.times, run.temps)
+        results.append(StepSizeResult(
+            dt=float(dt),
+            times=times,
+            exact=exact,
+            euler=euler,
+            rk4=rk4,
+            euler_error=float(np.max(np.abs(euler - exact))),
+            rk4_error=float(np.max(np.abs(rk4 - exact))),
+            euler_rmse=rmse(euler, measured),
+            rk4_rmse=rmse(rk4, measured),
+        ))
+    return results
 
 
 def compare_run(run, params):

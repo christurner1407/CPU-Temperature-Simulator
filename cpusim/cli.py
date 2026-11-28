@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 from . import plot
-from .data import compare_run, fit_params, load_run
+from .data import compare_run, fit_params, load_run, step_size_study
 from .model import Schedule, ThermalParams, simulate
 
 
@@ -68,7 +68,17 @@ def build_parser():
     cmp_.add_argument("--show", action="store_true", help="open the graph in a window")
     cmp_.set_defaults(func=run_compare)
 
-    rec = sub.add_parser("record", help="log real load and temperature on a Linux machine")
+    steps = sub.add_parser("steps", help="compare Euler and RK4 at bigger step sizes on lab data")
+    steps.add_argument("data", help="CSV with time_s, load_pct, temp_c")
+    steps.add_argument("--fit", help="CSV to fit the parameters on (default: the data file)")
+    steps.add_argument("--dt", type=float, nargs="+", default=[1, 5, 10, 30, 60, 120],
+                       help="step sizes in seconds")
+    steps.add_argument("--show-dt", type=float, default=60, help="step size to draw on the right graph")
+    steps.add_argument("--plot", default="step_size.png", help="where to save the graph")
+    steps.add_argument("--show", action="store_true", help="open the graph in a window")
+    steps.set_defaults(func=run_steps)
+
+    rec = sub.add_parser("record",help="log real load and temperature on a Linux machine")
     rec.add_argument("--load", type=period_arg, action="append", required=True, metavar="LOAD:SECONDS")
     rec.add_argument("--out", required=True, help="CSV file to write")
     rec.add_argument("--sensor", help="psutil sensor name, e.g. coretemp or k10temp")
@@ -132,6 +142,31 @@ def run_compare(args):
         plot_path = Path(args.plot)
         holdout_plot = plot_path.with_name(f"{plot_path.stem}_holdout{plot_path.suffix}")
         report(load_run(args.holdout), params, holdout_plot)
+    if args.show:
+        plot.plt.show()
+    return 0
+
+
+def run_steps(args):
+    run = load_run(args.data)
+    fit_run = load_run(args.fit) if args.fit else run
+    params = fit_params(fit_run)
+    print(f"parameters fitted on {fit_run.name}: idle {params.idle_temp:.2f} C, "
+          f"full {params.full_load_temp:.2f} C, tau {params.time_constant:.1f} s")
+
+    step_sizes = sorted(set(args.dt) | {args.show_dt})
+    results = step_size_study(run, params, step_sizes)
+
+    print(f"\nstep sizes on {run.name}")
+    print(f"{'dt (s)':>7} {'steps':>6} {'Euler err (C)':>14} {'RK4 err (C)':>12} "
+          f"{'Euler RMSE':>11} {'RK4 RMSE':>9}")
+    for r in results:
+        print(f"{r.dt:7g} {len(r.times) - 1:6d} {r.euler_error:14.4f} {r.rk4_error:12.2e} "
+              f"{r.euler_rmse:11.3f} {r.rk4_rmse:9.3f}")
+    print("\nerr = largest gap from the exact ODE solution, RMSE = against the measured temperatures")
+
+    plot.plot_step_sizes(run, results, args.show_dt, args.plot)
+    print(f"graph saved to {args.plot}")
     if args.show:
         plot.plt.show()
     return 0

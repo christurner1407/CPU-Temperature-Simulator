@@ -72,6 +72,14 @@ python -m cpusim compare data/run1.csv --holdout data/run2.csv
 
 This fits `T_idle`, `T_full` and `tau` to `run1.csv`, then reports the RMSE and max error for both methods on that run and on `run2.csv`, which the model never saw. Graphs go to `comparison.png` and `comparison_holdout.png`. Use `--no-fit` with `--idle/--full/--tau` to test fixed parameters instead.
 
+### Step size test
+
+```
+python -m cpusim steps data/run2.csv --fit data/run1.csv --dt 1 5 10 30 60 120 180 --show-dt 60
+```
+
+Fits the parameters on `run1.csv`, then runs Euler and RK4 on `run2.csv`'s workload with bigger and bigger step sizes. Because the load is held constant during each step, the ODE has an exact solution, so the numerical error of each method can be measured directly. It prints the error for each step size and saves `step_size.png` with an error vs step size plot (log scale) and the curves at the `--show-dt` step size.
+
 CSV format:
 
 ```
@@ -92,6 +100,7 @@ time_s,load_pct,temp_c
 | 5 | Graph with time (s) on the x axis, temperature (C) on the y axis, one line per method | `tests/test_req5_graph.py` |
 | 6 | Rejects workloads outside 0 to 100% and lengths of 0 or less with a clear error | `tests/test_req6_validation.py` |
 | - | Loading lab data, fitting the model and comparing to measurements | `tests/test_real_data.py` |
+| - | Step size study: error grows with step size, Euler is 1st order, RK4 is 4th order | `tests/test_step_size.py` |
 
 Run them with:
 
@@ -103,7 +112,36 @@ GitHub Actions runs the tests on every push to `main`.
 
 ## Results
 
-TODO: add graphs and RMSE numbers from the home lab runs and answer the main question.
+Data was recorded on a Proxmox host with an Intel i5-6500 (4 cores), reading the `coretemp` package sensor once a second. The raw data is in `data/`.
+
+- `run1.csv`: idle 2 min, 100% 10 min, 40% 10 min, idle 10 min (used to fit the model)
+- `run2.csv`: idle 2 min, then 70%, 20%, 100%, 0% for 7.5 min each (used to test the model)
+
+Fitted parameters: idle 33.17 C, full load 63.21 C, tau 78.1 s.
+
+| | run1 (fit) | run2 (test) |
+|---|---|---|
+| RK4 RMSE | 2.54 C | 3.40 C |
+| RK4 max error | 11.35 C | 10.96 C |
+
+![run1](results/comparison.png)
+![run2](results/comparison_holdout.png)
+
+### Step size
+
+| Step (s) | Euler max error (C) | RK4 max error (C) |
+|---|---|---|
+| 1 | 0.068 | 2.4e-09 |
+| 5 | 0.349 | 1.6e-06 |
+| 10 | 0.719 | 2.6e-05 |
+| 30 | 2.43 | 2.6e-03 |
+| 60 | 5.78 | 0.055 |
+| 120 | 16.7 | 1.20 |
+| 180 | 31.7 | 7.33 |
+
+![step size](results/step_size.png)
+
+TODO: answer the main question in my own words.
 
 ## Acknowledgements
 

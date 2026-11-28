@@ -4,4 +4,4 @@ __pycache__/
 .venv/
 venv/
 *.png
-!docs/*.png
+!results/*.png
