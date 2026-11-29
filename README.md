@@ -159,5 +159,3 @@ The raw data is in `data/run1.csv` and `data/run2.csv`.
 ## Acknowledgements
 
 Claude (Anthropic's AI assistant) helped write the code, the tests and the GitHub Actions workflow, ran the data recording on my home lab machine over SSH, and helped analyze the results.
-
-TODO: add anything else, and anyone else who helped.
