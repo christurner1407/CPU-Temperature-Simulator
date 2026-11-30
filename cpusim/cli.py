@@ -78,7 +78,7 @@ def build_parser():
     steps.add_argument("--show", action="store_true", help="open the graph in a window")
     steps.set_defaults(func=run_steps)
 
-    rec = sub.add_parser("record",help="log real load and temperature on a Linux machine")
+    rec = sub.add_parser("record", help="log real load and temperature on a Linux machine")
     rec.add_argument("--load", type=period_arg, action="append", required=True, metavar="LOAD:SECONDS")
     rec.add_argument("--out", required=True, help="CSV file to write")
     rec.add_argument("--sensor", help="psutil sensor name, e.g. coretemp or k10temp")
